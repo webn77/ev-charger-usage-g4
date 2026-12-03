@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>충전기 설치 후보지 평가</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{--ink:#18241f;--body:#33403a;--sub:#64706a;--line:#dfe5e1;--panel:#f3f6f4;--acc:#1f6b4f;--acc-s:#e6f1ec;--warn:#b0451f;--bg:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;color:var(--body);background:var(--bg)}
+header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0;color:var(--ink)}
+header span{font-size:13px;color:var(--sub)}
+.wrap{display:grid;grid-template-columns:400px 1fr;height:calc(100vh - 54px)}
+.side{overflow-y:auto;padding:16px 18px;border-right:1px solid var(--line)}
+#map{height:100%;min-height:400px}
+h2{font-size:14px;color:var(--ink);margin:18px 0 8px}
+h2:first-child{margin-top:0}
+.step{display:inline-block;width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;text-align:center;line-height:20px;margin-right:6px}
+input,select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;width:100%;background:#fff;color:var(--ink)}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+button{font:inherit;font-size:14px;border:0;border-radius:6px;padding:9px 14px;cursor:pointer;background:var(--acc);color:#fff}
+button:disabled{background:#c9d2cd;color:#5f6b65;cursor:not-allowed}
+button.ghost{background:var(--panel);color:var(--ink)}
+.results div{padding:8px 10px;border:1px solid var(--line);border-radius:6px;margin-top:6px;cursor:pointer;font-size:13px}
+.results div:hover{border-color:var(--acc)}
+.results b{color:var(--ink);display:block;font-size:14px}
+.results small{color:var(--sub)}
+.picked{background:var(--acc-s);border-radius:6px;padding:8px 10px;font-size:13px;margin-top:8px}
+.kinds{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.kinds label{display:block;border:1px solid var(--line);border-radius:8px;padding:7px 2px;text-align:center;font-size:11.5px;cursor:pointer;line-height:1.3}
+.kinds label .ic{display:block;font-size:20px;margin-bottom:2px}
+.kinds input{display:none}
+.kinds input:checked+label{border-color:var(--acc);background:var(--acc-s);color:var(--ink);font-weight:600}
+.seg{display:flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg label{flex:1;text-align:center;padding:8px 0;font-size:13px;cursor:pointer}
+.seg input{display:none}
+.seg input:checked+label{background:var(--acc);color:#fff}
+.lab{font-size:12px;color:var(--sub);margin:8px 0 4px}
+.go{width:100%;margin-top:16px;padding:12px;font-size:15px}
+.res{margin-top:18px;border-top:2px solid var(--ink);padding-top:14px}
+.big{font-size:15px;line-height:1.6;color:var(--ink)}
+.big b{font-size:22px;color:var(--acc)}
+.scale{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#e7ece9,#9cc7b3,#1f6b4f);margin:22px 0 6px}
+.scale i{position:absolute;top:-7px;width:3px;height:24px;background:var(--ink);border-radius:2px}
+.scale em{position:absolute;top:-26px;transform:translateX(-50%);font-style:normal;font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}
+.sc-l{display:flex;justify-content:space-between;font-size:11px;color:var(--sub)}
+.fac{font-size:13px;margin-top:6px}
+.fac div{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line)}
+.fac .p{color:var(--acc);font-weight:700}.fac .m{color:var(--warn);font-weight:700}
+.near div{font-size:13px;display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--line)}
+.note{font-size:12px;color:var(--sub);line-height:1.55;margin-top:12px}
+.legend{background:#fff;padding:8px 10px;border-radius:6px;font-size:12px;line-height:1.7;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.cnt{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.cnt div{background:var(--panel);border-radius:6px;padding:7px 8px;font-size:12px;color:var(--sub)}
+.cnt b{display:block;font-size:16px;color:var(--ink)}
+.err{color:var(--warn);font-size:13px;margin-top:8px}
+@media (max-width:860px){.wrap{grid-template-columns:1fr;height:auto}#map{order:-1;height:46vh;min-height:300px}.side{border-right:0}.legend{font-size:10.5px;line-height:1.5}}
+</style>
+</head>
+<body>
+<header><h1>충전기 설치 후보지 평가</h1><span>주소를 찾고 조건을 고르면, 충전기 이용률과 월 운영이익을 예상합니다</span></header>
+<div class="wrap">
+<div class="side">
+  <h2><span class="step">1</span>설치 후보지 찾기</h2>
+  <div class="row"><input id="q" placeholder="예: 광명역 공영주차장, 강남구청" onkeydown="if(event.key==='Enter')search()"><button onclick="search()" style="flex:0 0 auto">찾기</button></div>
+  <p class="note" style="margin-top:6px">예측하지 않는 입지: 단독주택 · 빌라 등 개인 주거지(공용 충전기만 학습) · 국외 · 바다. 섬 · 산간처럼 근처에 충전소가 거의 없는 곳은 「주의」를 띄웁니다.</p>
+  <div class="results" id="results"></div>
+  <div id="picked"></div>
+
+  <h2><span class="step">2</span>시설 유형</h2>
+  <div class="kinds" id="kinds"></div>
+
+  <h2><span class="step">3</span>설치할 충전기</h2>
+  <div class="seg"><input type="radio" name="sp" id="sp1" value="1" checked onchange="loadOps()"><label for="sp1">급속 (30분~1시간)</label><input type="radio" name="sp" id="sp0" value="0" onchange="loadOps()"><label for="sp0">완속 (밤새 충전)</label></div>
+  <div class="row" style="margin-top:8px">
+    <div><div class="lab">출력 (kW)</div><input id="kw" type="number" value="100"></div>
+    <div><div class="lab">대수</div><input id="n" type="number" value="2" min="1"></div>
+  </div>
+  <div class="row">
+    <div><div class="lab">위치</div><select id="floor"><option value="F">지상</option><option value="B">지하</option></select></div>
+    <div><div class="lab">주차비</div><select id="park"><option value="Y">무료</option><option value="N">유료</option><option value="">모름</option></select></div>
+  </div>
+  <div class="lab">충전사업자 <span style="font-weight:400">(판매 단가에만 씀 · 이용률 예측은 입지만으로)</span></div><select id="busi"><option value="">미정 (회원가 중앙값)</option></select>
+  <button class="go" id="gobtn" onclick="predict()" disabled>먼저 1번에서 설치 후보지를 골라 주세요</button>
+  <div id="err" class="err"></div>
+  <div id="res"></div>
+  <p class="note">이 예상은 전국 공용 충전기 약 9만 4천 칸의 실제 기록(2026.8.24~11.1, 5분마다 수집)으로 학습한 모델이 냅니다. 충전사업자는 넣지 않고 입지 정보만 씁니다. 처음 보는 46개 시군구로 시험했을 때 이용률 오차(MAE)는 급속 3.8%p · 완속 7.2%p였습니다. 실제 쓰임은 요금 · 고장 · 주변 개발에 따라 달라질 수 있습니다.</p>
+</div>
+<div id="map"></div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const KINDS=[['B0','🅿️','주차장'],['H0','🏢','아파트'],['E0','🛒','마트·상가'],['A0','🏛️','관공서'],['C0','🛣️','휴게소'],['D0','🏞️','관광지'],['J0','🏫','학교·문화'],['I0','🏪','동네 상가'],['F0','🔧','정비소'],['G0','📍','기타']];
+document.getElementById('kinds').innerHTML=KINDS.map(([k,ic,nm],i)=>`<div><input type="radio" name="kind" id="k${k}" value="${k}" ${i==0?'checked':''}><label for="k${k}"><span class="ic">${ic}</span>${nm}</label></div>`).join('');
+const map=L.map('map').setView([37.48,126.89],12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const lg=L.control({position:'bottomright'});lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML='<span class="dot" style="background:#d1352b"></span>설치 후보지<br><span class="dot" style="background:#1f6b4f"></span>기존 급속 충전기<br><span class="dot" style="background:#5b8def"></span>기존 완속 충전기<br><span class="dot" style="background:#7a4cc2;border-radius:2px"></span>공영주차장<br><span class="dot" style="background:#e08a1e"></span>음식점 · <span class="dot" style="background:#8b5a2b"></span>카페 · <span class="dot" style="background:#c2185b"></span>편의점<br>원: 걸어서 3분(150m) · 500m · 2km';return d};lg.addTo(map);
+let sel=null,grp=L.layerGroup().addTo(map);
+window.addEventListener('resize',()=>map.invalidateSize());setTimeout(()=>map.invalidateSize(),300);
+const $=id=>document.getElementById(id);
+async function search(){const q=$('q').value.trim();if(!q)return;$('results').innerHTML='찾는 중…';const r=await fetch('/api/geocode?q='+encodeURIComponent(q)).then(r=>r.json());
+ if(r.error||!r.results.length){$('results').innerHTML='<div>결과가 없습니다. 다른 이름이나 주소로 찾아 주세요.</div>';return}
+ const bl=r.results.filter(x=>x.block);
+ $('results').innerHTML=(bl.length?`<div style="cursor:default;background:#fbeee8;color:var(--warn);border-color:#f0d3c6">「예측 불가」 표시: ${bl[0].block}</div>`:'')+r.results.map((x,i)=>x.block?`<div style="opacity:.55;cursor:not-allowed"><b>${x.name} <small style="color:var(--warn);font-weight:600">· 예측 불가</small></b><small>${x.addr}</small></div>`:`<div onclick='pick(${JSON.stringify(x).replace(/'/g,"&#39;")})'><b>${x.name}</b><small>${x.addr}</small><br><small>${x.cat||''}</small>${x.warn?`<br><small style="color:var(--warn)">주의 — ${x.warn}</small>`:''}</div>`).join('')}
+async function pick(x){sel=x;$('results').innerHTML='';setGo(true);
+ const g=KINDS.find(k=>k[0]===x.guess);
+ $('picked').innerHTML=`<div class="picked"><b>${x.name}</b><br>${x.addr}<br><span style="color:var(--sub)">카카오 분류: ${x.cat||'없음'}</span>${g?`<br>→ 시설 종류를 <b>${g[2]}</b>(으)로 골라 두었습니다. 다르면 바꿔 주세요.`:''}${x.warn?`<br><span style="color:var(--warn)">주의 — ${x.warn}</span>`:''}</div>`;
+ if(g)$('k'+g[0]).checked=true;
+ map.setView([x.lat,x.lng],16);await drawLayer(x.lat,x.lng)}
+async function drawLayer(lat,lng){grp.clearLayers();document.querySelectorAll('#picked .cnt').forEach(e=>e.remove());
+ [[2000,'#999'],[500,'#1f6b4f'],[150,'#e08a1e']].forEach(([r,c])=>L.circle([lat,lng],{radius:r,color:c,weight:1,fill:false,dashArray:'4 4'}).addTo(grp));
+ const d=await fetch(`/api/layer?lat=${lat}&lng=${lng}`).then(r=>r.json());
+ d.chargers.forEach(c=>L.circleMarker([c.lat,c.lng],{radius:4,color:c.fast?'#1f6b4f':'#5b8def',fillOpacity:.8,weight:1}).bindTooltip(`${c.name} · ${c.fast?'급속':'완속'} · ${c.kind}`).addTo(grp));
+ d.parking.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({html:'<div style="background:#7a4cc2;color:#fff;font-size:10px;font-weight:700;width:16px;height:16px;border-radius:3px;text-align:center;line-height:16px">P</div>',className:''})}).bindTooltip(`${p.name} · ${p.spaces}면`).addTo(grp));
+ const col={'카페':'#8b5a2b','편의점':'#c2185b'};d.pois.forEach(p=>L.circleMarker([p.lat,p.lng],{radius:3,color:col[p.kind]||'#e08a1e',fillOpacity:.9,weight:1}).bindTooltip(`${p.name} · ${p.kind}`).addTo(grp));
+ L.marker([lat,lng],{zIndexOffset:1000,icon:L.divIcon({className:'',iconSize:[90,46],iconAnchor:[45,46],html:'<div style="display:flex;flex-direction:column;align-items:center"><div style="background:#d1352b;color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:12px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">설치 후보지</div><div style="width:14px;height:14px;border-radius:50%;background:#d1352b;border:3px solid #fff;margin-top:3px;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div></div>'})}).addTo(grp);
+ const meal=d.pois.filter(p=>p.kind!=='카페'&&p.kind!=='편의점').length,cafe=d.pois.filter(p=>p.kind==='카페').length,cvs=d.pois.filter(p=>p.kind==='편의점').length;
+ const f5=d.chargers.filter(c=>c.fast&&L.latLng(lat,lng).distanceTo([c.lat,c.lng])<=500).length;
+ $('picked').insertAdjacentHTML('beforeend',`<div class="cnt"><div><b>${meal}</b>도보 3분 음식점</div><div><b>${cafe+cvs}</b>카페 · 편의점</div><div><b>${d.parking.length}</b>500m 공영주차장</div></div>`)}
+map.on('click',async e=>{const s=await fetch(`/api/scope?lat=${e.latlng.lat}&lng=${e.latlng.lng}`).then(r=>r.json());
+ if(s.block){sel=null;setGo(false);grp.clearLayers();$('picked').innerHTML=`<div class="picked" style="background:#fbeee8;color:var(--warn)">예측할 수 없는 입지입니다 — ${s.block}</div>`;return}
+ setGo(true);sel={name:'지도에서 고른 후보지',addr:`${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`,cat:'',lat:e.latlng.lat,lng:e.latlng.lng};$('picked').innerHTML=`<div class="picked"><b>지도에서 고른 후보지</b><br>${sel.addr}${s.warn?`<br><span style="color:var(--warn)">주의 — ${s.warn}</span>`:''}</div>`;await drawLayer(sel.lat,sel.lng)});
+async function loadOps(){const f=document.querySelector('input[name=sp]:checked').value;$('kw').value=f==='1'?100:7;
+ const ops=await fetch('/api/ops?fast='+f).then(r=>r.json());$('busi').innerHTML='<option value="">미정 (회원가 중앙값)</option>'+ops.map(o=>`<option value="${o.id}">${o.name}</option>`).join('')}
+loadOps();
+let LAST=null;
+const KEPCO={lo:{base:2390,use:[172.0,97.2,154.9]},hi:{base:2580,use:[137.4,91.0,127.7]}};
+function kepco(){const k=KEPCO[$('kV').value],s=+$('kS').value;$('cBase').value=k.base;
+ $('cost').value=s?k.use[s-1]:((k.use[0]*3+k.use[1]*5+k.use[2]*4)/12).toFixed(1);rev()}
+function setGo(on){const b=$('gobtn');b.disabled=!on;b.textContent=on?'예상해 보기':'먼저 1번에서 설치 후보지를 골라 주세요';$('res').innerHTML=''}
+function won(x){const s=x<0?'−':'';x=Math.abs(x);return s+(x>=1e8?(x/1e8).toFixed(1)+'억 원':Math.round(x/1e4).toLocaleString()+'만 원')}
+function rev(){if(!LAST)return;setTimeout(drawReco,0);const r=LAST.r,b=LAST.body,pr=+$('pr').value||0,ef=(+$('ef').value||0)/100,cost=+$('cost').value||0;
+ const hours=r.pred/100*24*30, kwh=hours*b.kw*ef, one=kwh*pr, all=one*b.n;
+ const lo=r.range[0]/100*24*30*b.kw*ef*pr*b.n, hi=r.range[1]/100*24*30*b.kw*ef*pr*b.n;
+ let t=`<div class="big">충전기 ${b.n}대 합계 한 달 매출 약 <b>${won(all)}</b></div>${r.ops_used>1?`<p class="note" style="margin-top:4px">충전사업자에 따라 ${b.n}대 합계 ${won(lo)} ~ ${won(hi)}</p>`:''}<p class="note" style="margin-top:4px">계산: 한 대당 한 달 ${Math.round(hours)}시간 충전 × ${b.kw}kW × 실제 속도 ${Math.round(ef*100)}% ≈ ${Math.round(kwh).toLocaleString()}kWh × ${pr}원 = ${won(one)}</p>`;
+ $('rev').innerHTML=t;
+ const v=(id)=>+($(id).value||0), vat=$('cVat').checked?all/11:0, net=all-vat;
+ const eBase=v('cBase')*b.kw*b.n*1.027, eUse=(v('cost')+v('cEtc'))*kwh*b.n*1.027, fee=net*v('cFee')/100, rent=v('cRent'), mnt=v('cMnt')*b.n;
+ const any=v('cBase')||v('cost')||v('cEtc')||v('cCapF')||v('cCapS')||v('cFee')||v('cRent')||v('cMnt')||v('cCap');
+ if(!any){$('profit').innerHTML='<p class="note">값을 넣으면 월 운영이익과 투자 회수 기간을 계산합니다. 비운 칸은 0으로 봅니다.</p>';return}
+ const left=net-eBase-eUse-fee-rent-mnt, cap=v('cCap')*b.n;
+ const rows=[['매출(충전 판매액)',all],['− 부가세',-vat],['− 한전 기본요금 (출력 × 대수, 전력기금 포함)',-eBase],['− 한전 전력량요금 (전력기금 포함)',-eUse],['− 결제 · 로밍 수수료',-fee],['− 임대료 · 수익배분',-rent],['− 유지보수 · 통신',-mnt]];
+ $('profit').innerHTML='<div class="fac">'+rows.map(([k,x])=>`<div><span>${k}</span><span>${won(x)}</span></div>`).join('')+`<div><b>월 운영이익 (설치비 제외)</b><b style="color:${left>=0?'var(--acc)':'var(--warn)'}">${won(left)}</b></div></div>`+
+  (cap>0?`<p class="note">설치비 ${won(cap)} ÷ 한 달 ${won(left)} = ${left>0?`약 <b style="color:var(--ink)">${(cap/left/12).toFixed(1)}년</b>이면 회수`:'운영이익이 없어 회수되지 않습니다'}</p>`:'')}
+let RECO=null;
+async function reco(body){const d=await fetch('/api/recommend',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json());
+ if(d.blocked||!d.configs){$('reco').innerHTML='';return}RECO=d.configs;drawReco()}
+function drawReco(){if(!RECO)return;const v=id=>+($(id).value||0),ef=(+$('ef').value||50)/100,vatOn=$('cVat').checked;
+ const rows=RECO.map(c=>{const kwh1=c.util/100*720*c.kw*ef,sale=kwh1*c.price*c.n,net=sale-(vatOn?sale/11:0);
+  const cost=v('cBase')*c.kw*c.n*1.027+(v('cost')+v('cEtc'))*kwh1*c.n*1.027+net*v('cFee')/100+v('cRent')+v('cMnt')*c.n;
+  const unit=(c.fast?v('cCapF'):v('cCapS'))||v('cCap');const left=net-cost,cap=unit*c.n;return Object.assign({},c,{sale,left,cap,pay:(cap>0&&left>0)?cap/left/12:null,h:c.util/100*24})});
+ const capOn=v('cCap')||v('cCapF')||v('cCapS');
+ if(capOn)rows.sort((a,b)=>(a.pay??1e9)-(b.pay??1e9)||b.left-a.left);else rows.sort((a,b)=>b.left-a.left);const best=rows[0];
+ const head=`<div style="display:grid;grid-template-columns:1.6fr 1fr 1fr ${(v('cCap')||v('cCapF')||v('cCapS'))?'0.8fr':''};gap:6px;font-size:11.5px;color:var(--sub);padding:4px 0;border-bottom:1px solid var(--line)"><span>구성 (${capOn?'투자 회수 빠른 순':'월 운영이익 순'})</span><span style="text-align:right">한 달 매출</span><span style="text-align:right">월 운영이익</span>${(v('cCap')||v('cCapF')||v('cCapS'))?'<span style="text-align:right">회수</span>':''}</div>`;
+ const body=rows.map(c=>`<div style="display:grid;grid-template-columns:1.6fr 1fr 1fr ${(v('cCap')||v('cCapF')||v('cCapS'))?'0.8fr':''};gap:6px;font-size:13px;padding:6px 4px;border-bottom:1px dashed var(--line);${c===best&&best.left>0?'background:var(--acc-s);':''}"><span>${c.fast?'급속':'완속'} ${c.kw}kW × ${c.n}대<br><small style="color:var(--sub)">대당 하루 ${hm(Math.round(c.h*60))}</small></span><span style="text-align:right">${won(c.sale)}</span><span style="text-align:right;font-weight:700;color:${c.left>=0?'var(--acc)':'var(--warn)'}">${won(c.left)}</span>${(v('cCap')||v('cCapF')||v('cCapS'))?`<span style="text-align:right">${c.pay?c.pay.toFixed(1)+'년':'회수 안 됨'}</span>`:''}</div>`).join('');
+ const msg=best.left>0?`${capOn?'설치비까지 따지면 ':''}추천: <b style="color:var(--ink)">${best.fast?'급속':'완속'} ${best.kw}kW × ${best.n}대</b> — 한 달 약 ${won(best.left)}의 운영이익이 예상됩니다${best.pay?` (설치비 회수 약 ${best.pay.toFixed(1)}년)`:''}.`:`<b style="color:var(--warn)">지금 넣은 비용으로는 어떤 구성도 운영이익이 나지 않습니다.</b> 이 후보지는 사업성이 낮거나 비용 가정을 다시 봐야 합니다.`;
+ $('reco').innerHTML=`<p class="big" style="font-size:14px;margin:0 0 6px">${msg}</p>`+head+body+`<p class="note">설치비를 넣으면 투자 회수가 빠른 순, 비우면 월 운영이익 순으로 줄을 세웁니다. 위 「비용」 칸의 값(한전 요금 · 수수료 · 임대료 · 유지보수 · 설치비)과 실제 충전 속도 ${Math.round(ef*100)}%를 모든 구성에 똑같이 적용했습니다. 기본요금은 출력 × 대수만큼, 유지보수 · 설치비는 대수만큼 늘어납니다. 임대료는 자리 하나에 한 번 넣었습니다. 200kW 이상은 요금표에 따로 없어 100kW 이상 단가를 씁니다.</p>`}
+function hm(min){const h=Math.floor(min/60),m=min%60;return h?`${h}시간 ${m}분`:`${m}분`}
+async function predict(){$('err').textContent='';if(!sel){$('err').textContent='먼저 1번에서 설치 후보지를 찾거나 지도를 눌러 주세요.';return}
+ const fast=document.querySelector('input[name=sp]:checked').value==='1',kind=document.querySelector('input[name=kind]:checked').value;
+ const body={lat:sel.lat,lng:sel.lng,cat:sel.cat||'',name:sel.name||'',fast,kind,kw:+$('kw').value,n:+$('n').value,floor:$('floor').value,parkFree:$('park').value,busi:$('busi').value};
+ $('res').innerHTML='<div class="res">계산 중…</div>';
+ const r=await fetch('/api/predict',{method:'POST',body:JSON.stringify(body)}).then(r=>r.json());
+ if(r.error){$('res').innerHTML='';$('err').textContent=r.error;return}
+ if(r.blocked){$('res').innerHTML='';$('err').textContent='예측할 수 없는 입지입니다 — '+r.blocked;return}
+ const kn=KINDS.find(k=>k[0]===kind)[2],sp=fast?'급속':'완속',pos=Math.min(97,Math.max(3,100-r.pct_rank));
+ const rangeTxt=r.ops_used>1?`<p class="note" style="margin-top:6px">충전사업자에 따라 <b>${r.range[0]}% ~ ${r.range[1]}%</b> (하루 ${hm(Math.round(r.range[0]/100*1440))} ~ ${hm(Math.round(r.range[1]/100*1440))})로 달라집니다. 이 모델에서 충전사업자가 가장 큰 요인입니다.</p>`:'';
+ const fac=(a,cls,sign)=>a.map(x=>`<div><span>${x.name} <span style="color:var(--sub)">(${x.value})</span></span><span class="${cls}">${sign}${Math.abs(x.pt).toFixed(1)}%p</span></div>`).join('')||'<div>없음</div>';
+ $('res').innerHTML=`<div class="res">
+  ${r.warn?`<div class="picked" style="background:#fbeee8;color:var(--warn);margin-bottom:10px">주의 — ${r.warn}</div>`:''}
+  <div class="big">${kn}에 ${sp} ${body.kw}kW ${body.n}대를 설치하면, 예상 이용률은 <b>${r.pred}%</b>로 충전기 한 대가 하루 약 ${hm(r.minutes_per_day)} 충전에 쓰입니다.</div>
+  <p class="note" style="margin-top:4px">이용률 = 하루 24시간 중 충전 중인 시간의 비율</p>
+  <div class="scale"><i style="left:${pos}%"></i><em style="left:${pos}%">전국 ${sp} 중 상위 ${r.pct_rank}%</em></div>
+  <div class="sc-l"><span>적게 쓰임</span><span>많이 쓰임</span></div>
+  ${rangeTxt}
+  <h2>월 매출로 보면 (추정)</h2>
+  <div id="rev"></div>
+  <div class="row" style="margin-top:6px">
+    <div><div class="lab">판매 단가 (원/kWh)</div><input id="pr" type="number" value="${r.price.busi||r.price.med}" oninput="rev()"></div>
+    <div><div class="lab">실제 충전 속도 (출력 대비 %)</div><input id="ef" type="number" value="${fast?50:50}" oninput="rev()"></div>
+  </div>
+  <details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--ink);font-weight:600">비용을 넣어 월 운영이익 보기 (한전 요금 · 수수료 · 임대료 · 설치비)</summary>
+   <div class="row"><div><div class="lab">한전 계약 전압</div><select id="kV" onchange="kepco()"><option value="lo">저압</option><option value="hi">고압</option></select></div><div><div class="lab">계절</div><select id="kS" onchange="kepco()"><option value="2">봄 · 가을 (3~5 · 9~10월)</option><option value="1">여름 (6~8월)</option><option value="3">겨울 (11~2월)</option><option value="0">연평균 (여름 3 · 봄가을 5 · 겨울 4개월)</option></select></div></div>
+   <div class="row"><div><div class="lab">한전 기본요금 (원/kW · 월)</div><input id="cBase" type="number" oninput="rev()"></div><div><div class="lab">한전 전력량요금 (원/kWh)</div><input id="cost" type="number" step="0.1" oninput="rev()"></div></div>
+   <p class="note" style="margin-top:4px">기본값: 한전 「전기자동차 충전전력요금 — 전기차충전서비스 제공사업자」 선택Ⅳ(시간대 구분 없음). 저압 기본 2,390원/kW · 전력량 여름 172.0 · 봄가을 97.2 · 겨울 154.9원/kWh, 고압 기본 2,580원/kW · 137.4 · 91.0 · 127.7원/kWh (한전ON 전기요금표, 2026-11-29 조회 · 시행일은 화면에 표시 없음). 기후환경요금 · 연료비조정요금은 빠져 있고, 한전 청구액에 붙는 전력기금 2.7%는 넣었습니다. 시간대별 요금(선택Ⅰ~Ⅲ)을 고르면 밤 충전이 싸집니다.</p>
+   <div class="row"><div><div class="lab">기후환경 · 연료비조정 (원/kWh, 알면)</div><input id="cEtc" type="number" step="0.1" oninput="rev()"></div><div></div></div>
+   <div class="row"><div><div class="lab">결제 · 로밍 수수료 (%)</div><input id="cFee" type="number" placeholder="예: 카드 · 로밍" oninput="rev()"></div><div><div class="lab">자리 임대료 · 수익배분 (원/월)</div><input id="cRent" type="number" placeholder="주차장 주인과 계약" oninput="rev()"></div></div>
+   <div class="row"><div><div class="lab">유지보수 · 통신 (원/대 · 월)</div><input id="cMnt" type="number" oninput="rev()"></div><div><div class="lab">설치비 − 보조금 · 지금 고른 충전기 (원/대)</div><input id="cCap" type="number" placeholder="충전기 · 공사 · 한전 불입금" oninput="rev()"></div></div>
+   <div class="row"><div><div class="lab">추천 비교용 설치비 · 급속 (원/대)</div><input id="cCapF" type="number" placeholder="비우면 위 값" oninput="rev()"></div><div><div class="lab">추천 비교용 설치비 · 완속 (원/대)</div><input id="cCapS" type="number" placeholder="비우면 위 값" oninput="rev()"></div></div>
+   <label style="font-size:12.5px;display:block;margin-top:8px"><input type="checkbox" id="cVat" checked onchange="rev()" style="width:auto"> 단가에 부가세 10%가 들어 있음 (매출에서 빼기)</label>
+   <div id="profit"></div>
+  </details>
+  <p class="note" style="margin-top:6px">단가 기본값은 ${r.price.busi?'고른 사업자의 회원가':'사업자 회원가 중앙값'}입니다 (범위 ${r.price.p25}~${r.price.p75}원 · ${r.price.src}). 우리 데이터에는 충전량(kWh)이 없어, 「충전 중 시간 × 출력 × 실제 충전 속도」로 추정합니다. 차는 출력만큼 다 받지 못하고 배터리가 찰수록 느려지므로 실제 속도는 가정값입니다.</p>
+  <h2>이 후보지에 맞는 구성 추천 (월 운영이익 기준)</h2><div id="reco"><p class="note">계산 중…</p></div>
+  <h2>이용률을 높인 요인</h2><div class="fac">${fac(r.up,'p','+')}</div>
+  <h2>이용률을 낮춘 요인</h2><div class="fac">${fac(r.down,'m','−')}</div>
+  <h2>인근 ${sp} 충전소 실측 이용률 (지난 10주)</h2><div class="near">${r.near.map(x=>`<div><span>${x.name} <span style="color:var(--sub)">· ${x.kind} · ${x.m}m</span></span><b>${x.y}% (하루 ${hm(Math.round(x.y/100*1440))})</b></div>`).join('')||'<div>가까운 곳에 기록이 없습니다</div>'}</div>
+  <p class="note">근처 실제 충전소와 차이가 큰 것은 충전사업자 · 요금 · 회원 수처럼 모델에 없는 요인 때문일 수 있습니다. %p는 「전국 평균에서 얼마나 올리고 내렸나」입니다(SHAP). 건물 주차 대수는 실시간으로 구할 수 없어 비워 두고 계산했습니다.</p></div>`;LAST={r,body};if(!$('cBase').value)kepco();else rev();reco(body)}
+</script>
+</body>
+</html>
