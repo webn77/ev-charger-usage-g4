@@ -1,6 +1,6 @@
 # 충전기 설치 전 이용률 예측 — 실행 안내
 
-> v1.1 · 2026-12-03 · 기계학습과 모형평가 최종 과제(G4) · REFORMS 2b · 2d
+> v1.2 · 2026-12-03 · 기계학습과 모형평가 최종 과제(G4) · REFORMS 2b · 2d
 
 ## 준비
 - Python 3.14.4 · `../.venv` (LightGBM 4.7.0 · scikit-learn 1.9.1 · pandas 3.1.1)
@@ -21,6 +21,7 @@
 | 7 | `demand_location.py` | 대표 결과 — 충전사업자를 제외한 입지 모델 채점 · 95% 구간(12/3, 채점 시점은 테스트를 연 뒤) | `out/demand_location.json` |
 | 9 | `demand_temporal_location.py` | 시간 검증을 대표 입지 모델로 다시 채점(12/3, 11/29와 같은 새 칸 · 같은 설정 · 이 칸으로 조정 안 함) + SK일렉링크 제외 민감도 | `out/demand_temporal_location.json` |
 | 8 | `residual_high.py` | 이용률 높은 곳 과소예측 잔차 분석 — 학습 지역 교차검증만 사용 | `out/residual_high.json` |
+| 10 | `demand_location_boot.py` · `plot_boot_mae_diff.py` | 베이스라인 − 입지 모델 MAE 차이의 부트스트랩 500회 분포 저장(demand_location.py와 같은 seed · 95% CI 재현 일치 확인) · 덱 통계 검증 그림 | `out/demand_location_boot.json` · `boot_mae_diff.png` |
 
 그래프는 `notebooks/G4_시각화.ipynb` 가 모델을 다시 학습해 그립니다.
 
